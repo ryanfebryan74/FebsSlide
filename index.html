@@ -432,6 +432,17 @@
       .ffd-head .ffd-count>span br{display:none}
       .ffd-head .ffd-count b{font-size:19px;padding:5px 3px}
     }
+      /* ===== V2.8: Notifikasi ===== */
+    [data-badge]{position:relative}
+    [data-badge]::after{content:attr(data-badge);position:absolute;top:-4px;right:6px;min-width:20px;height:20px;padding:0 6px;border-radius:99px;display:flex;align-items:center;justify-content:center;background:#ef4444;color:#fff;border:2px solid #fff;font-size:10px;font-weight:800;animation:ffdBeat 1.2s ease-in-out infinite}
+    .ffd-fab[data-badge]::after{right:-4px}
+    .ffd-dock .ffd-fab[data-badge]{position:relative}
+    .um-notice{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:20px;color:#fff;background:linear-gradient(90deg,#ea580c,#db2777);box-shadow:0 10px 22px rgba(219,39,119,.3)}
+    .um-notice>span{font-size:28px;animation:ffdRing 1.4s ease-in-out infinite}
+    .um-notice div{flex:1;min-width:0}.um-notice b{font-size:13px}.um-notice p{font-size:11px;opacity:.95;overflow-wrap:anywhere}
+    .um-notice button{padding:9px 18px;border-radius:99px;background:#fff;color:#be185d;font-size:12px;font-weight:800}
+    @keyframes ffdRing{0%,60%,100%{transform:rotate(0)}10%,30%{transform:rotate(18deg)}20%,40%{transform:rotate(-18deg)}}
+    @media (prefers-reduced-motion:reduce){[data-badge]::after,.um-notice>span{animation:none}}
   </style>
 </head>
 <body style="margin:0;padding:0;background:#F7F8FC;">
@@ -2465,6 +2476,34 @@ Keluarkan HANYA JSON valid:
       `;
     }
 
+    // ===== V2.8: Notifikasi pendaftar baru =====
+    let seenPending = null, lastPendingCheck = Date.now();
+    setInterval(async () => {
+      const isAdmin = appState.currentUser?.role === "admin";
+      if (isAdmin && !IS_PREVIEW && Date.now() - lastPendingCheck > 60000) {
+        lastPendingCheck = Date.now();
+        try {
+          const f = await initFirebase();
+          const snap = await f.getDocs(f.query(f.collection(f.db, "users"), f.where("status", "==", "pending")));
+          const known = appState.users.filter((u) => u.status === "pending").map((u) => u.id).sort().join();
+          if (snap.docs.map((x) => x.id).sort().join() !== known) {
+            await syncUsersFromBackend();
+            const busy = document.querySelector(".ffd-ask") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
+            if (appState.activeMenu === "admin_users" && !busy) renderAppView();
+          }
+        } catch (err) { console.warn(err); }
+      }
+      const count = isAdmin ? appState.users.filter((u) => u.status === "pending").length : 0;
+      document.querySelectorAll('[data-nav="admin_users"], .ffd-fab').forEach((el) => {
+        if (count) el.setAttribute("data-badge", count); else el.removeAttribute("data-badge");
+      });
+      if (!isAdmin) seenPending = null;
+      else if (count !== seenPending) {
+        if (count > (seenPending || 0)) showToast(count + " pendaftar menunggu persetujuan.", "success");
+        seenPending = count;
+      }
+    }, 1000);
+
     function renderAdminUsersContent() {
       if (appState.currentUser?.role !== "admin") return "";
       const state = (u) => u.status === "pending" ? "pending" : u.status !== "active" ? "off" : u.planType !== "lifetime" && u.expiredAt && u.expiredAt <= Date.now() ? "expired" : "active";
@@ -2489,7 +2528,9 @@ Keluarkan HANYA JSON valid:
           <div class="um-row um-acts"><button data-edit-user="${id(u)}">Edit</button>${st === "pending" ? "" : `<button data-toggle-user="${id(u)}">${u.status === "active" ? "Suspend" : "Aktifkan"}</button>`}<button class="del" data-del-user="${id(u)}">Hapus</button></div>
         </article>`;
       };
+      const waiting = appState.users.filter((u) => u.status === "pending");
       return `<div class="um">
+        ${waiting.length ? `<div class="um-notice" role="status"><span aria-hidden="true">\ud83d\udd14</span><div><b>${waiting.length} pendaftar baru menunggu persetujuan</b><p>${waiting.slice(0, 3).map((u) => esc(u.fullName)).join(", ")}${waiting.length > 3 ? " dan lainnya" : ""}</p></div><button type="button" data-um-filter="pending">Lihat</button></div>` : ""}
         <div class="um-stats">${Object.entries(names).map(([k, l]) => `<button type="button" class="um-stat um-${k} ${filter === k ? "on" : ""}" data-um-filter="${k}" aria-pressed="${filter === k}"><b>${k === "all" ? appState.users.length : appState.users.filter((u) => state(u) === k).length}</b>${l}</button>`).join("")}</div>
         <div class="um-bar"><input id="admin-user-search" type="text" value="${esc(appState.userSearch)}" placeholder="Cari nama, username, email, HP..." />
           <button data-refresh-users>\u21bb Muat Ulang</button><button id="open-add-user-modal" class="add">+ Tambah User</button></div>
