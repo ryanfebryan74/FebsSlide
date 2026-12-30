@@ -443,6 +443,8 @@
     .um-notice button{padding:9px 18px;border-radius:99px;background:#fff;color:#be185d;font-size:12px;font-weight:800}
     @keyframes ffdRing{0%,60%,100%{transform:rotate(0)}10%,30%{transform:rotate(18deg)}20%,40%{transform:rotate(-18deg)}}
     @media (prefers-reduced-motion:reduce){[data-badge]::after,.um-notice>span{animation:none}}
+      .um-unit{padding:6px;border-radius:11px;border:2px solid #ede9fe;font-size:12px;font-weight:700;background:#fff}
+    .pc-del{margin-bottom:8px;padding:5px 9px;border-radius:10px;background:#fff7ed;color:#c2410c;font-size:11px;font-weight:800}
   </style>
 </head>
 <body style="margin:0;padding:0;background:#F7F8FC;">
@@ -636,6 +638,7 @@
     ];
 
     const PLAN_LABELS = {
+      trial: "Uji Coba (1 Jam)",
       custom: "Manual",
       daily: "Harian (+1 Hari)",
       weekly: "Mingguan (+7 Hari)",
@@ -1498,6 +1501,7 @@
         a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
         showToast("Berhasil mengunduh " + fileName, "success");
+        await markDownloaded(ppt);
       } catch (err) {
         showToast("Gagal mengekspor .pptx: " + err.message, "error");
       }
@@ -1712,7 +1716,7 @@ Keluarkan HANYA JSON valid:
         <header><i></i><i></i><i></i>
           <div class="ffd-badge">${icon("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M19 8v6M22 11h-6")}</div>
           <h3>Daftar Akun Baru</h3>
-          <ol><li class="on">Daftar</li><li>Disetujui Admin</li><li>Aktif 1 Hari</li></ol>
+          <ol><li class="on">Daftar</li><li>Disetujui Admin</li><li>Aktif 1 Jam</li></ol>
         </header>
         <form id="register-form">
           ${field("fullName", "Nama lengkap", "text", "M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10", "#7c3aed", 'minlength="3"', true)}
@@ -1777,10 +1781,11 @@ Keluarkan HANYA JSON valid:
       if (t.hasAttribute("data-refresh-users")) { await syncUsersFromBackend(); return renderAppView(); }
       const u = appState.users.find((x) => x.id === (t.dataset.approveUser || t.dataset.manualUser));
       if (!u) return;
-      if (t.dataset.approveUser) return updateMember(u, { status: "active", planType: "daily", expiredAt: Date.now() + DAY_MS }, u.username + " disetujui, aktif 1 hari.");
-      const days = Number(t.parentElement.querySelector("input").value);
-      if (!(days > 0 && days <= 3650)) return showToast("Isi jumlah hari 1 sampai 3650.", "error");
-      updateMember(u, { status: "active", planType: "custom", expiredAt: Date.now() + days * DAY_MS }, "Masa aktif " + u.username + " diatur " + days + " hari.");
+      if (t.dataset.approveUser) return updateMember(u, { status: "active", planType: "trial", expiredAt: Date.now() + HOUR_MS }, u.username + " disetujui, aktif 1 jam.");
+      const amount = Number(t.parentElement.querySelector("input").value);
+      const unit = t.parentElement.querySelector("select").value;
+      if (!(amount > 0 && amount <= (unit === "jam" ? 8760 : 3650))) return showToast("Isi jumlah waktu yang benar.", "error");
+      updateMember(u, { status: "active", planType: "custom", expiredAt: Date.now() + amount * (unit === "jam" ? HOUR_MS : DAY_MS) }, "Masa aktif " + u.username + " diatur " + amount + " " + unit + ".");
     });
 
     setInterval(() => {
@@ -1789,7 +1794,7 @@ Keluarkan HANYA JSON valid:
         const p = (n) => String(n).padStart(2, "0");
         const parts = [[Math.floor(s / 86400), "HARI"], [p(Math.floor(s / 3600) % 24), "JAM"], [p(Math.floor(s / 60) % 60), "MENIT"], [p(s % 60), "DETIK"]];
         if (el.classList.contains("ffd-count")) {
-          el.classList.toggle("low", s < 3600);
+          el.classList.toggle("low", s < 600);
           el.setAttribute("aria-label", "Sisa masa aktif " + parts.map((x) => x[0] + " " + x[1].toLowerCase()).join(" "));
           el.innerHTML = "<span>SISA <br>AKTIF</span>" + parts.map((x) => "<b>" + x[0] + "<small>" + x[1] + "</small></b>").join("");
         } else el.textContent = "\u23f3 " + parts[0][0] + " hari " + parts[1][0] + ":" + parts[2][0] + ":" + parts[3][0];
@@ -2057,6 +2062,7 @@ Keluarkan HANYA JSON valid:
               <span class="text-[11px] text-gray-400">${formatDateShort(ppt.createdAt)}</span>
             </div>
             <p class="text-xs text-gray-500 line-clamp-2 mb-3">${esc(ppt.categoryOrJob || "-")}</p>
+            ${ppt.downloadedAt && appState.currentUser?.role === "user" ? `<p class="pc-del">\u23f3 Dihapus dalam ${timeLeftText(ppt)}</p>` : ""}
           </div>
           <div class="flex items-center gap-2 pt-2 border-t border-[#ECEEF5]">
             <button data-open-ppt="${esc(ppt.id)}" class="flex-1 py-2 rounded-full bg-[#EFEAFE] hover:bg-[#6D28D9] text-[#6D28D9] hover:text-white text-xs font-bold transition flex items-center justify-center gap-1.5">
@@ -2504,6 +2510,52 @@ Keluarkan HANYA JSON valid:
       }
     }, 1000);
 
+    // ===== V2.9: Hapus otomatis 7 hari setelah diunduh =====
+    const HOUR_MS = 3600000;
+    const KEEP_MS = 7 * 24 * HOUR_MS;
+    const timeLeftText = (p) => {
+      const h = Math.max(1, Math.ceil((p.downloadedAt + KEEP_MS - Date.now()) / HOUR_MS));
+      return h > 24 ? Math.ceil(h / 24) + " hari" : h + " jam";
+    };
+
+    async function markDownloaded(ppt) {
+      const u = appState.currentUser;
+      const rec = appState.presentations.find((p) => p.id === ppt.id);
+      if (!u || u.role !== "user" || !rec || rec.ownerId !== u.id) return;
+      if (!rec.downloadedAt) {
+        rec.downloadedAt = Date.now();
+        if (!IS_PREVIEW) {
+          try {
+            const f = await initFirebase();
+            await f.updateDoc(f.doc(f.db, "presentations", rec.id), { downloadedAt: rec.downloadedAt });
+          } catch (err) { console.warn(err); }
+        }
+        renderAppView();
+      }
+      showToast("Slide ini dihapus otomatis dari riwayat dalam " + timeLeftText(rec) + ". Simpan file unduhan Anda.", "success");
+    }
+
+    function renderExpiryNotice() {
+      if (appState.currentUser?.role !== "user" || !["dashboard", "history"].includes(appState.activeMenu)) return "";
+      const list = getVisiblePresentations().filter((p) => p.downloadedAt).sort((x, y) => x.downloadedAt - y.downloadedAt);
+      if (!list.length) return "";
+      return `<div class="um-notice mb-4" role="status"><span aria-hidden="true">\u23f0</span><div><b>${list.length} slide akan dihapus otomatis, terdekat dalam ${timeLeftText(list[0])}</b><p>Slide dihapus dari riwayat 7 hari setelah diunduh. File .pptx di perangkat Anda tetap ada.</p></div></div>`;
+    }
+
+    setInterval(async () => {
+      const gone = getVisiblePresentations().filter((p) => appState.currentUser.role === "user" && p.downloadedAt && Date.now() >= p.downloadedAt + KEEP_MS);
+      if (!gone.length) return;
+      const ids = gone.map((p) => p.id);
+      appState.presentations = appState.presentations.filter((p) => !ids.includes(p.id));
+      if (ids.includes(appState.activePresentation?.id)) appState.activePresentation = null;
+      renderAppView();
+      showToast(ids.length + " slide lama sudah dihapus dari riwayat.", "success");
+      if (!IS_PREVIEW) {
+        const f = await initFirebase();
+        for (const id of ids) await f.deleteDoc(f.doc(f.db, "presentations", id)).catch((err) => console.warn(err));
+      }
+    }, 5000);
+
     function renderAdminUsersContent() {
       if (appState.currentUser?.role !== "admin") return "";
       const state = (u) => u.status === "pending" ? "pending" : u.status !== "active" ? "off" : u.planType !== "lifetime" && u.expiredAt && u.expiredAt <= Date.now() ? "expired" : "active";
@@ -2522,9 +2574,9 @@ Keluarkan HANYA JSON valid:
             <div><dt>Sisa waktu</dt><dd ${live ? `data-exp="${u.expiredAt}"` : ""}>${esc(formatRemaining(u))}</dd></div>
             <div><dt>Password</dt><dd><button type="button" class="um-pw" data-pw="${esc(u.password)}">\u2022\u2022\u2022\u2022\u2022\u2022 \ud83d\udc41</button></dd></div>
             <div><dt>Kontak</dt><dd>${u.email ? esc(u.email) + "<br>" + esc(u.phone || "") : "-"}</dd></div></dl>
-          ${st === "pending" ? `<button class="um-approve" data-approve-user="${id(u)}">\u2714 Setujui (aktif 1 hari)</button>` : ""}
+          ${st === "pending" ? `<button class="um-approve" data-approve-user="${id(u)}">\u2714 Setujui (aktif 1 jam)</button>` : ""}
           <div class="um-row um-plans">${[["daily", "+1 Hari"], ["weekly", "+7 Hari"], ["monthly", "+30 Hari"], ["lifetime", "Lifetime"]].map(([p, l]) => `<button data-extend-user="${id(u)}" data-plan="${p}">${l}</button>`).join("")}</div>
-          <span class="um-row um-manual"><input type="number" min="1" max="3650" placeholder="Jumlah hari" aria-label="Masa aktif (hari)" /><button data-manual-user="${id(u)}">Atur Manual</button></span>
+          <span class="um-row um-manual"><input type="number" min="1" max="3650" placeholder="Jumlah" aria-label="Jumlah waktu" /><select aria-label="Satuan waktu" class="um-unit"><option value="hari">Hari</option><option value="jam">Jam</option></select><button data-manual-user="${id(u)}">Atur Manual</button></span>
           <div class="um-row um-acts"><button data-edit-user="${id(u)}">Edit</button>${st === "pending" ? "" : `<button data-toggle-user="${id(u)}">${u.status === "active" ? "Suspend" : "Aktifkan"}</button>`}<button class="del" data-del-user="${id(u)}">Hapus</button></div>
         </article>`;
       };
@@ -2688,7 +2740,7 @@ Keluarkan HANYA JSON valid:
             <main class="flex-1" data-p="${appState.activeMenu}">${(() => {
               const h = { student_ppt: ["\ud83d\udcd8","Presentasi Mahasiswa","Sempro, skripsi, tesis, disertasi, dan KP"], file_ppt: ["\ud83d\udcc4","PPT Upload File","Ubah dokumen Anda menjadi slide"], work_ppt: ["\ud83d\udcbc","Materi Pekerjaan","Susun materi sesuai profesi"], lecturer_ppt: ["\ud83c\udf93","Materi Dosen","Siapkan bahan kuliah"], history: ["\ud83d\uddc2\ufe0f","Riwayat PPT","Semua presentasi tersimpan"], admin_users: ["\ud83d\udc65","Manajemen User","Atur akun dan masa aktif"], admin_api: ["\ud83d\udd11","API Key Gemini","Pengaturan koneksi AI"] }[appState.activeMenu];
               return h ? `<div class="ffd-ph"><span>${h[0]}</span><div><h2>${h[1]}</h2><p>${h[2]}</p></div></div>` : "";
-            })()}${pageHtml}</main>
+            })()}${renderExpiryNotice()}${pageHtml}</main>
           </div>
         </div>
 
@@ -2756,11 +2808,12 @@ Keluarkan HANYA JSON valid:
                       <option value="daily" ${u.planType === "daily" ? "selected" : ""}>Harian (+1 Hari)</option>
                       <option value="weekly" ${u.planType === "weekly" ? "selected" : ""}>Mingguan (+7 Hari)</option>
                       <option value="monthly" ${u.planType === "monthly" ? "selected" : ""}>Bulanan (+30 Hari)</option>
+                      <option value="trial" ${u.planType === "trial" ? "selected" : ""}>Uji Coba (1 Jam)</option>
                       <option value="custom" ${u.planType === "custom" ? "selected" : ""}>Manual (isi jumlah hari)</option>
                       <option value="lifetime" ${u.planType === "lifetime" ? "selected" : ""}>Lifetime</option>
                     </select>
                   </div>
-                  <div><label class="block text-xs font-bold mb-1">Masa aktif manual (hari, opsional)</label><input id="um-days" type="number" min="1" max="3650" class="w-full px-3.5 py-2.5 rounded-2xl border border-[#ECEEF5] text-xs" /></div>
+                  <div><label class="block text-xs font-bold mb-1">Masa aktif manual (opsional)</label><select id="um-unit" class="w-full mb-1 px-3.5 py-2.5 rounded-2xl border border-[#ECEEF5] text-xs"><option value="hari">Hitungan hari</option><option value="jam">Hitungan jam</option></select><input id="um-days" type="number" min="1" max="8760" class="w-full px-3.5 py-2.5 rounded-2xl border border-[#ECEEF5] text-xs" /></div>
                   <div>
                     <label class="block text-xs font-bold text-[#1E1B4B] mb-1">Status</label>
                     <select id="um-status" class="w-full px-3.5 py-2.5 rounded-2xl border border-[#ECEEF5] bg-[#F7F8FC] text-xs font-semibold outline-none focus:border-[#7C3AED]">
@@ -2794,8 +2847,8 @@ Keluarkan HANYA JSON valid:
           if (mode === "edit" && u.id) {
             const days = Number(document.getElementById("um-days").value);
             let exp = payload.planType === u.planType && u.expiredAt ? u.expiredAt : computeExpiredAt(payload.planType);
-            if (days > 0) { payload.planType = "custom"; exp = Date.now() + days * DAY_MS; }
-            if (payload.planType === "custom" && !exp) { showToast("Isi jumlah hari masa aktif.", "error"); return; }
+            if (days > 0) { payload.planType = "custom"; exp = Date.now() + days * (document.getElementById("um-unit").value === "jam" ? HOUR_MS : DAY_MS); }
+            if (payload.planType === "custom" && !exp) { showToast("Isi jumlah waktu masa aktif.", "error"); return; }
             const updated = { ...u, ...payload, expiredAt: exp };
             if (!IS_PREVIEW) {
               const f = await initFirebase();
@@ -2806,9 +2859,9 @@ Keluarkan HANYA JSON valid:
           } else {
             const days = Number(document.getElementById("um-days").value);
             if (days > 0) payload.planType = "custom";
-            if (payload.planType === "custom" && !(days > 0)) { showToast("Isi jumlah hari masa aktif.", "error"); return; }
+            if (payload.planType === "custom" && !(days > 0)) { showToast("Isi jumlah waktu masa aktif.", "error"); return; }
             if (appState.users.some((x) => x.username === payload.username || normName(x.fullName || "") === normName(payload.fullName))) { showToast("Nama atau username sudah terdaftar.", "error"); return; }
-            const newUser = { ...payload, createdAt: Date.now(), expiredAt: days > 0 ? Date.now() + days * DAY_MS : computeExpiredAt(payload.planType), totalGenerated: 0 };
+            const newUser = { ...payload, createdAt: Date.now(), expiredAt: days > 0 ? Date.now() + days * (document.getElementById("um-unit").value === "jam" ? HOUR_MS : DAY_MS) : computeExpiredAt(payload.planType), totalGenerated: 0 };
             if (IS_PREVIEW) {
               newUser.id = "usr_" + Date.now();
             } else {
