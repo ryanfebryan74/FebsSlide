@@ -853,14 +853,16 @@
       if (planType === "daily") return baseMs + 1 * DAY_MS;
       if (planType === "weekly") return baseMs + 7 * DAY_MS;
       if (planType === "monthly") return baseMs + 30 * DAY_MS;
-      return null; // lifetime
+      if (planType === "trial") return baseMs + 3600000;
+      return null; // lifetime, atau custom yang diisi manual
     }
 
     function formatRemaining(user) {
       if (!user) return "-";
       if (user.role === "admin") return "Akses Admin";
       if (user.status === "pending") return "Menunggu persetujuan";
-      if (user.planType === "lifetime" || !user.expiredAt) return "Lifetime";
+      if (user.planType === "lifetime") return "Lifetime";
+      if (!user.expiredAt) return "Belum diatur";
       const diff = user.expiredAt - Date.now();
       if (diff <= 0) return "Kedaluwarsa";
       const days = Math.floor(diff / DAY_MS);
@@ -2580,7 +2582,7 @@ Keluarkan HANYA JSON valid:
 
     function renderAdminUsersContent() {
       if (appState.currentUser?.role !== "admin") return "";
-      const state = (u) => u.status === "pending" ? "pending" : u.status !== "active" ? "off" : u.planType !== "lifetime" && u.expiredAt && u.expiredAt <= Date.now() ? "expired" : "active";
+      const state = (u) => u.status === "pending" ? "pending" : u.status !== "active" ? "off" : u.planType !== "lifetime" && !(u.expiredAt > Date.now()) ? "expired" : "active";
       const names = { all: "Semua", active: "Aktif", pending: "Menunggu", expired: "Kedaluwarsa", off: "Nonaktif" };
       const filter = appState.userFilter || "all";
       const q = (appState.userSearch || "").toLowerCase();
@@ -3138,7 +3140,7 @@ Keluarkan HANYA JSON valid:
               if (!foundUser) throw new Error("Username atau password tidak ditemukan.");
               if (foundUser.status === "pending") throw new Error("Akun Anda masih menunggu persetujuan Admin.");
               if (foundUser.status !== "active") throw new Error("Akun Anda sedang dinonaktifkan oleh Admin.");
-              if (foundUser.planType !== "lifetime" && foundUser.expiredAt && foundUser.expiredAt <= Date.now()) {
+              if (foundUser.planType !== "lifetime" && !(foundUser.expiredAt > Date.now())) {
                 throw new Error("Masa aktif akun Anda telah berakhir. Hubungi Admin untuk perpanjangan.");
               }
               appState.currentUser = { ...foundUser, role: "user" };
