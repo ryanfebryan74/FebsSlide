@@ -445,6 +445,7 @@
     @media (prefers-reduced-motion:reduce){[data-badge]::after,.um-notice>span{animation:none}}
       .um-unit{padding:6px;border-radius:11px;border:2px solid #ede9fe;font-size:12px;font-weight:700;background:#fff}
     .pc-del{margin-bottom:8px;padding:5px 9px;border-radius:10px;background:#fff7ed;color:#c2410c;font-size:11px;font-weight:800}
+      .ffd-ask.ffd-reg .ffd-err{grid-column:1/-1;margin:0;font-size:12px;font-weight:800;color:#dc2626}.ffd-err:empty{display:none}
   </style>
 </head>
 <body style="margin:0;padding:0;background:#F7F8FC;">
@@ -1707,6 +1708,23 @@ Keluarkan HANYA JSON valid:
       await batch.commit();
     }
 
+    // ===== V3.0: Validasi pendaftaran =====
+    function validateSignup(d) {
+      if (!d.fullName || !d.email || !d.phone || !d.username || !d.password) return "Semua data wajib diisi lengkap.";
+      const name = d.fullName.toLowerCase();
+      if (!/^[a-z\u00c0-\u024f .,'-]{3,60}$/.test(name) || !/[aiueo]/.test(name) || /(.)\1\1|[bcdfghjklmnpqrstvwxz]{5}|asdf|sdfg|qwer|zxcv|hjkl|\b(asdf|qwer|test|tes|abc|xxx)\b/.test(name)) return "Nama tidak valid. Tulis nama asli Anda.";
+      const m = d.email.match(/^([a-z0-9](?:[a-z0-9._%+-]*[a-z0-9])?)@((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,})$/);
+      if (!m || d.email.includes("..")) return "Format email tidak valid.";
+      const [, local, domain] = m;
+      if (/^(gmial|gmai|gmal|gnail|gamil|gmil)\.|^gmail\.(?!com$)|^yaho\.|\.con$/.test(domain)) return "Domain email salah ketik. Periksa kembali.";
+      if (/^(mailinator|yopmail|guerrillamail|10minutemail|temp-?mail|trashmail|sharklasers|example|test|tes|contoh)\./.test(domain)) return "Email sementara atau email contoh tidak diperbolehkan.";
+      if (local.length < 3 || /^(.)\1+$/.test(local) || /^(asdf|asd|qwerty|qwe|test|tes|abc|xxx|aaa|123456?)\d*$/.test(local) || (domain === "gmail.com" && local.length < 6)) return "Email terlihat asal-asalan. Gunakan email aktif Anda.";
+      const tail = d.phone.slice(4);
+      if (!/^628[1235789]\d{7,10}$/.test(d.phone)) return "Nomor HP tidak valid. Gunakan nomor seluler Indonesia (contoh 081234567890).";
+      if (/(\d)\1{5}/.test(d.phone) || new Set(tail).size < 3 || /0123456|1234567|7654321|9876543/.test(tail)) return "Nomor HP terlihat asal-asalan.";
+      return "";
+    }
+
     function openRegister() {
       const box = document.createElement("div");
       box.className = "ffd-ask ffd-reg";
@@ -1725,6 +1743,7 @@ Keluarkan HANYA JSON valid:
           ${field("username", "Username", "text", "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8", "#d97706", 'pattern="[A-Za-z0-9_.]{4,20}" title="4-20 huruf atau angka"')}
           ${field("password", "Password (min. 6)", "password", "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4", "#0284c7", 'minlength="6"')}
           <label class="ffd-show"><input type="checkbox" /> Tampilkan password</label>
+          <p class="ffd-err" role="alert"></p>
           <div class="ffd-act"><button type="button" data-close>Batal</button><button type="submit" data-yes>Daftar Sekarang \u2192</button></div>
         </form></div>`;
       document.getElementById("ffd-app-root").appendChild(box);
@@ -1736,6 +1755,9 @@ Keluarkan HANYA JSON valid:
         e.preventDefault();
         const d = Object.fromEntries(new FormData(e.target));
         const data = { fullName: d.fullName.trim().replace(/\s+/g, " "), email: d.email.trim().toLowerCase(), phone: normPhone(d.phone), username: d.username.trim().toLowerCase(), password: d.password };
+        const problem = /[^0-9+ -]/.test(d.phone) ? "Nomor HP hanya boleh berisi angka." : validateSignup({ ...data, phone: d.phone.trim() ? data.phone : "" });
+        if (problem) { showToast(problem, "error"); e.target.querySelector(".ffd-err").textContent = problem; return; }
+        e.target.querySelector(".ffd-err").textContent = "";
         const b = e.target.querySelector("[data-yes]");
         b.disabled = true;
         try {
