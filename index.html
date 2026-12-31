@@ -37,7 +37,7 @@
     #ffd-app-root {
       position: fixed;
       inset: 0;
-      width: 100vw;
+      width: auto;
       height: 100vh;
       height: 100dvh;
       z-index: 2147483640;
@@ -491,6 +491,19 @@
     @keyframes ffdAurora{50%{transform:translate(9vmax,6vmax) scale(1.18)}100%{transform:translate(-5vmax,10vmax) scale(.92)}}
     .ffd-bg canvas{position:absolute;inset:0;width:100%;height:100%}
     @media (prefers-reduced-motion:reduce){.ffd-bg b{animation:none}}
+      /* ===== V4.1: Gulir halus & scrollbar di laptop ===== */
+    @media (min-width:769px){
+      #ffd-app-root{overscroll-behavior:contain}
+      #ffd-app-root::-webkit-scrollbar{width:13px}
+      #ffd-app-root::-webkit-scrollbar-track{background:#ede9fe}
+      #ffd-app-root::-webkit-scrollbar-thumb{background:linear-gradient(#7c3aed,#db2777);border-radius:99px;border:3px solid #ede9fe;min-height:48px}
+      #ffd-app-root::-webkit-scrollbar-thumb:hover{background:#5b21b6}
+      @supports not selector(::-webkit-scrollbar){#ffd-app-root{scrollbar-width:auto;scrollbar-color:#7c3aed #ede9fe}}
+      .ffd-bg b,.ffd-hero,.ffd-floor,.ffd-glow,.ffd-deco::after,.ffd-deco i{animation:none!important}
+      #ffd-app-root #app-view *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+      #ffd-app-root.ffd-scrolling #app-view *,#ffd-app-root.ffd-scrolling #app-view *::before,#ffd-app-root.ffd-scrolling #app-view *::after{animation-play-state:paused!important}
+      #ffd-app-root.ffd-scrolling #app-view main{pointer-events:none}
+    }
   </style>
 </head>
 <body style="margin:0;padding:0;background:#F7F8FC;">
@@ -3905,16 +3918,24 @@ Keluarkan HANYA JSON valid:
     // Jaringan partikel
     var cv = bg.querySelector("canvas"), x = cv.getContext("2d");
     var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var desk = matchMedia("(min-width: 769px)").matches;
+    var idle;
+    root.addEventListener("scroll", function () {
+      if (!desk) return;
+      root.classList.add("ffd-scrolling");
+      clearTimeout(idle);
+      idle = setTimeout(function () { root.classList.remove("ffd-scrolling"); }, 180);
+    }, { passive: true });
     var pts = [], w = 0, h = 0, mouse = { x: -999, y: -999 }, frame = 0;
-    var colors = ["#7c3aed", "#0891b2", "#db2777"], page = "";
+    var colors = ["#7c3aed", "#0891b2", "#db2777"], page = "", tick = 0;
     document.addEventListener("pointermove", function (e) { mouse.x = e.clientX; mouse.y = e.clientY; }, { passive: true });
     var tone = { dashboard: ["#7c3aed", "#0891b2", "#db2777"], file_ppt: ["#2563eb", "#0891b2", "#6366f1"], work_ppt: ["#d97706", "#ea580c", "#e11d48"], lecturer_ppt: ["#059669", "#0d9488", "#2563eb"], student_ppt: ["#059669", "#0d9488", "#2563eb"], history: ["#db2777", "#9333ea", "#e11d48"], admin_users: ["#4f46e5", "#0284c7", "#7c3aed"], admin_api: ["#e11d48", "#ea580c", "#9333ea"] };
     function resize() {
-      var r = Math.min(window.devicePixelRatio || 1, 2);
+      var r = desk ? 1 : Math.min(window.devicePixelRatio || 1, 2);
       w = cv.clientWidth; h = cv.clientHeight;
       cv.width = w * r; cv.height = h * r;
       x.setTransform(r, 0, 0, r, 0, 0);
-      var n = Math.min(130, Math.round(w * h / 8500));
+      var n = desk ? Math.min(60, Math.round(w * h / 18000)) : Math.min(130, Math.round(w * h / 8500));
       pts = [];
       for (var i = 0; i < n; i++) pts.push({ x: Math.random() * w, y: Math.random() * h, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6, r: 1.6 + Math.random() * 2.4, c: i % 3 });
     }
@@ -3927,7 +3948,8 @@ Keluarkan HANYA JSON valid:
     }
     function draw() {
       if (!still) requestAnimationFrame(draw);
-      if (document.hidden || !cv.clientWidth) return;
+      if (document.hidden || root.classList.contains("ffd-scrolling") || (desk && !still && ++tick % 2)) return;
+      if (!cv.clientWidth) return;
       if (cv.clientWidth !== w || cv.clientHeight !== h) resize();
       if (frame++ % 30 === 0) {
         var main = root.querySelector("main[data-p]");
@@ -3937,7 +3959,7 @@ Keluarkan HANYA JSON valid:
       x.clearRect(0, 0, w, h);
       x.lineWidth = 1;
       pts.forEach(function (p, i) {
-        if (!still) { p.x += p.vx; p.y += p.vy; }
+        if (!still) { p.x += p.vx * (desk ? 2 : 1); p.y += p.vy * (desk ? 2 : 1); }
         if (p.x < 0 || p.x > w) p.vx *= -1;
         if (p.y < 0 || p.y > h) p.vy *= -1;
         for (var j = i + 1; j < pts.length; j++) line(p, pts[j], 150, 0.6);
