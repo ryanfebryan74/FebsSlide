@@ -473,6 +473,24 @@
     .ffd-ask .ffd-orb-ring span{display:flex;width:40px;height:40px;border-radius:50%;align-items:center;justify-content:center;font-size:21px;background:#fff;animation:ffdTurn 9s linear infinite reverse}
     .ffd-ask p.ffd-motif{margin:-6px 0 12px;font-weight:800;color:#fde047}
     @media (prefers-reduced-motion:reduce){.ffd-orb-ring,.ffd-ask .ffd-orb-ring span{animation:none}}
+      /* ===== V3.9: Latar aurora + jaringan partikel ===== */
+    .ffd-bg{display:none;position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;--a:#a78bfa;--b:#67e8f9;--c:#f9a8d4;background:linear-gradient(140deg,#eeeafe,#f6f3ff 40%,#e9f6ff 70%,#fdeef8)}
+    #ffd-app-root:has(main[data-p]) .ffd-bg{display:block}
+    #ffd-app-root:has(main[data-p]) #app-view{position:relative;z-index:1;background:transparent!important}
+    #ffd-app-root:has(main[data-p]) #app-view>div{background:transparent!important}
+    #ffd-app-root:has(main[data-p="file_ppt"]) .ffd-bg{--a:#60a5fa;--b:#22d3ee;--c:#a5b4fc}
+    #ffd-app-root:has(main[data-p="work_ppt"]) .ffd-bg{--a:#fbbf24;--b:#fb923c;--c:#fda4af}
+    #ffd-app-root:has(main[data-p="lecturer_ppt"]) .ffd-bg,#ffd-app-root:has(main[data-p="student_ppt"]) .ffd-bg{--a:#34d399;--b:#2dd4bf;--c:#93c5fd}
+    #ffd-app-root:has(main[data-p="history"]) .ffd-bg{--a:#f472b6;--b:#c084fc;--c:#fda4af}
+    #ffd-app-root:has(main[data-p="admin_users"]) .ffd-bg{--a:#818cf8;--b:#38bdf8;--c:#c4b5fd}
+    #ffd-app-root:has(main[data-p="admin_api"]) .ffd-bg{--a:#fb7185;--b:#fdba74;--c:#d8b4fe}
+    .ffd-bg b{position:absolute;width:58vmax;height:58vmax;border-radius:50%;opacity:.55;transition:background .8s;animation:ffdAurora 18s ease-in-out infinite alternate}
+    .ffd-bg b:nth-child(1){left:-18vmax;top:-22vmax;background:radial-gradient(circle,var(--a),transparent 68%)}
+    .ffd-bg b:nth-child(2){right:-20vmax;top:5vmax;background:radial-gradient(circle,var(--b),transparent 68%);animation-duration:23s;animation-delay:-8s}
+    .ffd-bg b:nth-child(3){left:20vmax;bottom:-32vmax;background:radial-gradient(circle,var(--c),transparent 68%);animation-duration:27s;animation-delay:-14s}
+    @keyframes ffdAurora{50%{transform:translate(9vmax,6vmax) scale(1.18)}100%{transform:translate(-5vmax,10vmax) scale(.92)}}
+    .ffd-bg canvas{position:absolute;inset:0;width:100%;height:100%}
+    @media (prefers-reduced-motion:reduce){.ffd-bg b{animation:none}}
   </style>
 </head>
 <body style="margin:0;padding:0;background:#F7F8FC;">
@@ -3871,6 +3889,65 @@ Keluarkan HANYA JSON valid:
       put("apple-touch-icon", c.toDataURL("image/png"));
     };
     img.src = url;
+  })();
+  </script>
+<script>
+  // Latar animasi halaman aplikasi
+  (function () {
+    var root = document.getElementById("ffd-app-root");
+    if (!root) return;
+    var bg = document.createElement("div");
+    bg.className = "ffd-bg";
+    bg.setAttribute("aria-hidden", "true");
+    bg.innerHTML = "<b></b><b></b><b></b><canvas></canvas>";
+    root.insertBefore(bg, root.firstChild);
+
+    // Jaringan partikel
+    var cv = bg.querySelector("canvas"), x = cv.getContext("2d");
+    var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var pts = [], w = 0, h = 0, mouse = { x: -999, y: -999 }, frame = 0;
+    var colors = ["#7c3aed", "#0891b2", "#db2777"], page = "";
+    document.addEventListener("pointermove", function (e) { mouse.x = e.clientX; mouse.y = e.clientY; }, { passive: true });
+    var tone = { dashboard: ["#7c3aed", "#0891b2", "#db2777"], file_ppt: ["#2563eb", "#0891b2", "#6366f1"], work_ppt: ["#d97706", "#ea580c", "#e11d48"], lecturer_ppt: ["#059669", "#0d9488", "#2563eb"], student_ppt: ["#059669", "#0d9488", "#2563eb"], history: ["#db2777", "#9333ea", "#e11d48"], admin_users: ["#4f46e5", "#0284c7", "#7c3aed"], admin_api: ["#e11d48", "#ea580c", "#9333ea"] };
+    function resize() {
+      var r = Math.min(window.devicePixelRatio || 1, 2);
+      w = cv.clientWidth; h = cv.clientHeight;
+      cv.width = w * r; cv.height = h * r;
+      x.setTransform(r, 0, 0, r, 0, 0);
+      var n = Math.min(130, Math.round(w * h / 8500));
+      pts = [];
+      for (var i = 0; i < n; i++) pts.push({ x: Math.random() * w, y: Math.random() * h, vx: (Math.random() - 0.5) * 0.6, vy: (Math.random() - 0.5) * 0.6, r: 1.6 + Math.random() * 2.4, c: i % 3 });
+    }
+    function line(p, q, max, alpha) {
+      var d = Math.hypot(p.x - q.x, p.y - q.y);
+      if (d >= max) return;
+      x.globalAlpha = (1 - d / max) * alpha;
+      x.strokeStyle = colors[p.c];
+      x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(q.x, q.y); x.stroke();
+    }
+    function draw() {
+      if (!still) requestAnimationFrame(draw);
+      if (document.hidden || !cv.clientWidth) return;
+      if (cv.clientWidth !== w || cv.clientHeight !== h) resize();
+      if (frame++ % 30 === 0) {
+        var main = root.querySelector("main[data-p]");
+        page = main ? main.getAttribute("data-p") : "dashboard";
+        colors = tone[page] || tone.dashboard;
+      }
+      x.clearRect(0, 0, w, h);
+      x.lineWidth = 1;
+      pts.forEach(function (p, i) {
+        if (!still) { p.x += p.vx; p.y += p.vy; }
+        if (p.x < 0 || p.x > w) p.vx *= -1;
+        if (p.y < 0 || p.y > h) p.vy *= -1;
+        for (var j = i + 1; j < pts.length; j++) line(p, pts[j], 150, 0.6);
+        line(p, mouse, 170, 0.75);
+        x.globalAlpha = 0.8;
+        x.fillStyle = colors[p.c];
+        x.beginPath(); x.arc(p.x, p.y, p.r, 0, 6.3); x.fill();
+      });
+    }
+    if (still) setInterval(draw, 1000); else requestAnimationFrame(draw);
   })();
   </script>
 </body>
