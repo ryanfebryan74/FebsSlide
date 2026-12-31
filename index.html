@@ -1268,6 +1268,10 @@
         + "- autoTheme: pilih warna primaryHex, secondaryHex, accentHex yang sesuai bidang dan suasana topik (mis. kesehatan hijau-toska, K3 oranye-kuning tua, keuangan biru-hijau, hukum marun-emas, teknologi biru-sian). Primary dan secondary harus beda rona; jangan selalu ungu.\n"
         + "- Di tingkat teratas JSON tambahkan \"motif\": {\"icons\": [4 emoji yang paling menggambarkan topik ini]}.\n"
         + "- Tiap slide punya \"icon\" (1 emoji sesuai isi slide, jangan berulang), \"transition\" (pilih: morph, fade, push, wipe, split, circle, diamond, dissolve, zoom, wheel, cover, blinds, comb, wedge, newsflash) dan \"effect\" (pilih: fade, wipe, circle, diamond, box, blinds, wheel, dissolve, bars). Sesuaikan dengan suasana topik dan variasikan antar slide.\n"
+        + "- Pilih SATU gaya penulisan yang paling cocok dengan topik (bercerita, masalah-solusi, 5W1H, sebelum-sesudah, mitos-fakta, studi kasus, atau peta jalan) dan terapkan konsisten; judul slide harus hidup dan bervariasi, bukan pola yang sama.\n"
+        + "- Field layout juga boleh \"quote\" (bullet pertama = gagasan utama), \"spotlight\", atau \"zigzag\"; jangan memakai layout sama dua kali berturut-turut.\n"
+        + "- Ikon 3D: \"motif\".\"lucide\" berisi 4 nama ikon Lucide (kebab-case, mis. graduation-cap, heart-pulse, hard-hat) dan tiap slide punya \"lucide\" satu nama ikon sesuai isinya.\n"
+        + "- transition juga boleh 3D: cube, flip, gallery, switch, ferris, doors (utamakan ini).\n"
         + "- Jangan mengarang data, angka, kutipan, atau sumber. Studi kasus rekaan harus disebut ilustrasi.\n"
         + "- speakerNotes: 4-6 kalimat penjelasan mendalam untuk pembicara.";
       try {
@@ -1325,7 +1329,7 @@
                 title: s.title || `Slide ${idx + 1}`,
                 subtitle: s.subtitle || "",
                 bullets: Array.isArray(s.bullets) ? s.bullets : [],
-                speakerNotes: s.speakerNotes || "", takeaway: s.takeaway || "", chart: s.chart || null, icon: String(s.icon || ""), transition: String(s.transition || ""), effect: String(s.effect || "")
+                speakerNotes: s.speakerNotes || "", takeaway: s.takeaway || "", chart: s.chart || null, icon: String(s.icon || ""), lucide: String(s.lucide || ""), transition: String(s.transition || ""), effect: String(s.effect || "")
               }))
             : buildSmartPreviewPresentation(fallbackPayload).slides,
           slideCount: Array.isArray(parsed.slides) ? parsed.slides.length : fallbackPayload.slideCount
@@ -1374,7 +1378,7 @@
       const max = Math.max(r, g, b), min = Math.min(r, g, b), c = max - min;
       let h = !c ? 0 : max === r ? ((g - b) / c) % 6 : max === g ? (b - r) / c + 2 : (r - g) / c + 4;
       h = (h * 60 + shift + 720) % 360;
-      const sat = c ? Math.max(0.55, c / (1 - Math.abs(max + min - 1) || 1)) : 0.25;
+      const sat = c ? Math.min(0.68, Math.max(0.45, c / (1 - Math.abs(max + min - 1) || 1))) : 0.25;
       const k = (n) => (n + h / 30) % 12;
       const f = (n) => light - Math.min(1, sat) * Math.min(light, 1 - light) * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
       return [f(0), f(8), f(4)].map((q) => Math.round(q * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
@@ -1399,6 +1403,46 @@
       const hit = rules.find((r) => r[0].test(t));
       if (hit) return set(hit[1], hit[2]);
       return type === "work_material" ? set("Profesional", "\ud83d\udcbc \ud83d\udcc8 \ud83e\udd1d \ud83c\udfaf") : set("Dokumen", "\ud83d\udcc4 \ud83d\udd0d \ud83d\udca1 \ud83d\udcca");
+    }
+
+    // ===== V3.7: Ikon 3D =====
+    async function icon3d(name, color) {
+      const L = window.lucide;
+      if (!L || !L.icons) return null;
+      const key = String(name || "").replace(/(^|-)([a-z0-9])/g, (m, a, b) => b.toUpperCase());
+      const node = L.icons[key] || L.icons.Sparkles;
+      if (!node) return null;
+      const svg = L.createElement(node);
+      Object.entries({ xmlns: "http://www.w3.org/2000/svg", width: "128", height: "128", stroke: "#ffffff", "stroke-width": "1.8" }).forEach(([k, v]) => svg.setAttribute(k, v));
+      const img = new Image();
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = c.height = 256;
+      const x = c.getContext("2d");
+      const box = (dy, fill) => {
+        x.beginPath();
+        x.moveTo(84, 24 + dy);
+        x.arcTo(228, 24 + dy, 228, 228 + dy, 60);
+        x.arcTo(228, 220 + dy, 28, 220 + dy, 60);
+        x.arcTo(28, 220 + dy, 28, 24 + dy, 60);
+        x.arcTo(28, 24 + dy, 228, 24 + dy, 60);
+        x.closePath();
+        x.fillStyle = fill;
+        x.fill();
+      };
+      x.shadowColor = "rgba(0,0,0,.35)"; x.shadowBlur = 18; x.shadowOffsetY = 10;
+      box(16, "#" + tone(color, 0.24));
+      x.shadowColor = "transparent";
+      const g = x.createLinearGradient(40, 24, 216, 220);
+      g.addColorStop(0, "#" + tone(color, 0.68)); g.addColorStop(0.55, "#" + tone(color, 0.5)); g.addColorStop(1, "#" + tone(color, 0.38, 25));
+      box(0, g);
+      const shine = x.createLinearGradient(0, 30, 0, 120);
+      shine.addColorStop(0, "rgba(255,255,255,.45)"); shine.addColorStop(1, "rgba(255,255,255,0)");
+      x.beginPath(); x.ellipse(128, 68, 82, 38, 0, 0, Math.PI * 2); x.fillStyle = shine; x.fill();
+      x.shadowColor = "rgba(0,0,0,.3)"; x.shadowOffsetY = 6; x.shadowBlur = 6;
+      x.drawImage(img, 64, 58, 128, 128);
+      return c.toDataURL("image/png");
     }
 
     async function exportPresentationToPptx(ppt) {
@@ -1432,16 +1476,25 @@
           s.addShape(pres.ShapeType.ellipse, { x: [8.9, 9.2, 8.3][at], y: [-0.7, -0.9, -1.2][at], w: 1.8, h: 1.8, fill: { color: C2, transparency: 82 }, objectName: "!!accent" });
           text(s, title, Object.assign({ x: 0.55, y: 0.25, w: 8.3, h: 0.7, fontSize: 26, bold: true, color: "FFFFFF" }, an()));
           shape(s, "rect", Object.assign({ x: 0.62, y: 1.0, w: 1.4, h: 0.07, fill: { color: AC } }, an(true)));
-          const pageIcon = nextIcon && nextIcon.length <= 8 ? nextIcon : motif.icons[pres._slides.length % 4];
-          icon(s, pageIcon, 8.95, 0.22, 0.75, "FFFFFF");
+          const at4 = pres._slides.length % 4;
+          const pageIcon = art[nextIcon] ? nextIcon : art[main[at4]] ? main[at4] : motif.icons[at4];
+          icon(s, pageIcon, 8.8, 0.12, 0.95, "FFFFFF");
           if (sub) text(s, sub, Object.assign({ x: 0.55, y: 1.12, w: 8.8, h: 0.42, fontSize: 13, italic: true, color: SOFT }, an()));
           return s;
         };
         const own = ppt.motif?.icons;
         const motif = Array.isArray(own) && own.length >= 4 ? { icons: own.slice(0, 4).map(String) } : pptMotif(ppt.generatorType, (ppt.categoryOrJob || "") + " " + (ppt.title || ""));
+        const slug = (v) => /^[a-z][a-z0-9-]+$/.test(v || "") ? v : "";
+        const pool = ({ student_material: "graduation-cap book-open school pencil", lecturer_material: "presentation book-open lightbulb microscope", work_material: "briefcase trending-up users target" }[ppt.generatorType] || "file-text search lightbulb bar-chart-3").split(" ");
+        const main = pool.map((p, i) => slug(ppt.motif?.lucide?.[i]) || p);
+        const art = {};
+        const wanted = main.concat((ppt.slides || []).map((x) => slug(x.lucide)).filter(Boolean));
+        for (let i = 0; i < wanted.length; i++) {
+          if (art[wanted[i]] === undefined) art[wanted[i]] = await icon3d(wanted[i], palette[i % 4]).catch(() => null);
+        }
         const styles = [];
         let nextIcon = "";
-        const icon = (s, ch, x, y, d, bg, tr) => s.addText(ch, { x, y, w: d, h: d, shape: pres.ShapeType.ellipse, fill: { color: bg, transparency: tr || 0 }, fontSize: Math.round(d * 36), align: "center", valign: "middle", margin: 0, objectName: "g0-float-" + (++n) });
+        const icon = (s, ch, x, y, d, bg, tr) => art[ch] ? s.addImage({ data: art[ch], x, y, w: d, h: d, objectName: "g0-float-" + (++n) }) : s.addText(ch, { x, y, w: d, h: d, shape: pres.ShapeType.ellipse, fill: { color: bg, transparency: tr || 0 }, fontSize: Math.round(d * 36), align: "center", valign: "middle", margin: 0, objectName: "g0-float-" + (++n) });
         const hero = (title, sub, label) => {
           click = 0;
           const s = pres.addSlide();
@@ -1453,10 +1506,10 @@
           text(s, title, Object.assign({ x: 0.7, y: 1.35, w: 6.1, h: 1.8, fontSize: String(title).length > 70 ? 24 : 36, bold: true, color: "FFFFFF" }, an()));
           shape(s, "rect", Object.assign({ x: 0.78, y: 3.3, w: 2.2, h: 0.08, fill: { color: AC } }, an(true)));
           if (sub) text(s, sub, Object.assign({ x: 0.7, y: 3.55, w: 6.1, h: 1.0, fontSize: 16, color: "F5F3FF" }, an()));
-          icon(s, motif.icons[0], 7.25, 1.3, 1.75, "FFFFFF");
-          icon(s, motif.icons[1], 6.95, 3.35, 1.0, "FFFFFF", 10);
-          icon(s, motif.icons[2], 8.65, 3.2, 1.15, "FFFFFF", 10);
-          icon(s, motif.icons[3], 8.75, 0.35, 0.8, "FFFFFF", 20);
+          icon(s, art[main[0]] ? main[0] : motif.icons[0], 7.25, 1.3, 1.75, "FFFFFF");
+          icon(s, art[main[1]] ? main[1] : motif.icons[1], 6.95, 3.35, 1.0, "FFFFFF", 10);
+          icon(s, art[main[2]] ? main[2] : motif.icons[2], 8.65, 3.2, 1.15, "FFFFFF", 10);
+          icon(s, art[main[3]] ? main[3] : motif.icons[3], 8.75, 0.35, 0.8, "FFFFFF", 20);
           return s;
         };
         const parts = (b) => {
@@ -1527,6 +1580,33 @@
           if (agendaNo) btn(s, "Agenda", agendaNo, 7.9, 5.17, 0.95, palette[2]);
           btn(s, ">", now + 1, 8.95, 5.17, 0.45, palette[1]);
         };
+        const quote = (s, items) => {
+          click = 1;
+          card(s, 0.6, 1.65, 8.8, 1.55, C1);
+          text(s, rich(items[0] || "", C1, 17), Object.assign({ x: 0.85, y: 1.8, w: 8.3, h: 1.3, align: "center" }, an()));
+          const rest = items.slice(1, 4), w = (8.8 - (rest.length - 1) * 0.15) / Math.max(rest.length, 1);
+          rest.forEach((b, i) => {
+            click = i + 2;
+            text(s, rich(b, "FFFFFF", 11), Object.assign({ x: 0.6 + i * (w + 0.15), y: 3.35, w, h: 1.5, color: "FFFFFF", shape: pres.ShapeType.roundRect, rectRadius: 0.12, fill: { color: palette[(i + 1) % 4] }, valign: "top" }, an()));
+          });
+        };
+        const spotlight = (s, items) => {
+          click = 1;
+          text(s, rich(items[0] || "", "FFFFFF", 15), Object.assign({ x: 0.6, y: 1.65, w: 3.5, h: 3.2, color: "FFFFFF", align: "center", shape: pres.ShapeType.roundRect, rectRadius: 0.2, fill: { color: C1 } }, an()));
+          items.slice(1, 4).forEach((b, i) => {
+            click = i + 2;
+            const y = 1.65 + i * 1.09;
+            shape(s, "ellipse", Object.assign({ x: 4.3, y: y + 0.32, w: 0.36, h: 0.36, fill: { color: palette[(i + 1) % 4] } }, an()));
+            text(s, rich(b, palette[(i + 1) % 4], 11), Object.assign({ x: 4.8, y, w: 4.6, h: 1.0, fill: { color: "FFFFFF" }, shape: pres.ShapeType.roundRect, rectRadius: 0.1 }, an()));
+          });
+        };
+        const zigzag = (s, items) => {
+          items.forEach((b, i) => {
+            click = i + 1;
+            const y = 1.62 + i * 0.83, x = i % 2 ? 1.7 : 0.6, c = palette[i % 4];
+            text(s, rich(b, "FFFFFF", 12), Object.assign({ x, y, w: 7.7, h: 0.76, color: "FFFFFF", shape: pres.ShapeType.roundRect, rectRadius: 0.38, fill: { color: c }, align: i % 2 ? "right" : "left", margin: 2, fit: "none" }, an()));
+          });
+        };
         const slides = ppt.slides || [];
         const first = slides[0] || {};
         const cover = hero(first.title || ppt.title || "Presentasi", first.subtitle, ppt.categoryOrJob || "Presentasi");
@@ -1542,12 +1622,15 @@
         }
         body.forEach((d, i) => {
           const items = (d.bullets || []).filter(Boolean);
-          nextIcon = d.icon || "";
+          nextIcon = slug(d.lucide) || d.icon || "";
           const s = head(d.title || "Slide " + (i + 2), d.subtitle);
           nextIcon = "";
           styles[pres._slides.length - 1] = { t: d.transition, e: d.effect };
           const c = d.chart, n4 = items.length >= 2 && items.length <= 4;
           if (c && Array.isArray(c.labels) && Array.isArray(c.values) && c.labels.length > 1 && c.labels.length === c.values.length && c.values.every((v) => isFinite(Number(v)))) chart(s, c, items);
+          else if (n4 && d.layout === "quote") quote(s, items);
+          else if (n4 && d.layout === "spotlight") spotlight(s, items);
+          else if (n4 && d.layout === "zigzag") zigzag(s, items);
           else if (n4 && d.layout === "timeline") timeline(s, items);
           else if (n4 && d.layout === "compare") compare(s, items);
           else if (n4 && d.layout !== "content") cards(s, items);
@@ -1596,6 +1679,7 @@
       const zip = await window.JSZip.loadAsync(data);
       const T = { fade: "<p:fade/>", push: '<p:push dir="u"/>', wipe: '<p:wipe dir="r"/>', split: '<p:split orient="vert" dir="out"/>', circle: "<p:circle/>", diamond: "<p:diamond/>", dissolve: "<p:dissolve/>", zoom: '<p:zoom dir="in"/>', wheel: '<p:wheel spokes="4"/>', cover: '<p:cover dir="l"/>', blinds: '<p:blinds dir="vert"/>', comb: "<p:comb/>", wedge: "<p:wedge/>", newsflash: "<p:newsflash/>" };
       const E = { fade: "fade", wipe: "wipe(down)", circle: "circle(in)", diamond: "diamond(in)", box: "box(in)", blinds: "blinds(horizontal)", wheel: "wheel(1)", dissolve: "dissolve", bars: "randombar(horizontal)" };
+      const T3 = { cube: "<p14:prism/>", flip: '<p14:flip dir="l"/>', gallery: '<p14:gallery dir="l"/>', switch: '<p14:switch dir="r"/>', ferris: '<p14:ferris dir="l"/>', doors: '<p14:doors dir="vert"/>' };
       const offset = [...seed].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
       const names = Object.keys(zip.files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f));
       for (const name of names) {
@@ -1610,13 +1694,17 @@
             .replace(/ u="sng"/g, "")
             .replace(/<p:cNvPr ([^>]*?)\s*(\/>|><\/p:cNvPr>)/, (m, attrs) => "<p:cNvPr " + attrs + ">" + link[0] + "</p:cNvPr>");
         });
+        xml = xml.replace(/<p:spPr>[\s\S]*?<\/p:spPr>/g, (pr) => /prst="(roundRect|ellipse)"/.test(pr) && !/<a:alpha /.test(pr)
+          ? pr.replace("</p:spPr>", '<a:scene3d><a:camera prst="orthographicFront"/><a:lightRig rig="threePt" dir="t"/></a:scene3d><a:sp3d><a:bevelT w="88900" h="63500"/></a:sp3d></p:spPr>') : pr);
         const targets = [...xml.matchAll(/<p:cNvPr id="(\d+)" name="g(\d+)-(fade|wipe|float)-\d+"/g)];
         const num = Number(name.match(/(\d+)\.xml/)[1]);
         const style = styles[num - 1] || {};
-        const keys = Object.keys(T), effects0 = Object.keys(E);
-        const trans = Object.hasOwn(T, style.t) ? T[style.t] : T[keys[(offset + num * 3) % keys.length]];
+        const keys = Object.keys(T3), effects0 = Object.keys(E);
+        const key3 = Object.hasOwn(T3, style.t) ? style.t : Object.hasOwn(T, style.t) || style.t === "morph" ? "" : keys[(offset + num) % keys.length];
+        const trans = Object.hasOwn(T, style.t) ? T[style.t] : T.fade;
         const effect = Object.hasOwn(E, style.e) ? E[style.e] : E[effects0[(offset + num) % effects0.length]];
         let extra = '<p:transition spd="med">' + trans + '</p:transition>';
+        if (key3) extra = '<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" Requires="p14"><p:transition spd="slow" p14:dur="1400">' + T3[key3] + '</p:transition></mc:Choice><mc:Fallback><p:transition spd="slow"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>';
         if (style.t === "morph" && xml.includes('name="!!accent"')) extra = '<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:p159="http://schemas.microsoft.com/office/powerpoint/2015/09/main" Requires="p159"><p:transition spd="slow"><p159:morph option="byObject"/></p:transition></mc:Choice><mc:Fallback><p:transition spd="slow"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>';
         if (targets.length) {
           let id = 2;
@@ -1631,6 +1719,7 @@
               const type = i ? "withEffect" : g ? "clickEffect" : "afterEffect";
               return '<p:par><p:cTn id="' + (++id) + '" presetID="' + (wipe ? 22 : 10) + '" presetClass="entr" presetSubtype="' + (wipe ? 8 : 0) + '" fill="hold" nodeType="' + type + '"><p:stCondLst><p:cond delay="' + (i * gap) + '"/></p:stCondLst><p:childTnLst>'
                 + '<p:set><p:cBhvr><p:cTn id="' + (++id) + '" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>' + tgt + '<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set>'
+                + (m[3] === "float" ? [["ppt_w", "0", "#ppt_w"], ["ppt_h", "0", "#ppt_h"], ["style.rotation", "90", "0"]].map((q) => '<p:anim calcmode="lin" valueType="num"><p:cBhvr><p:cTn id="' + (++id) + '" dur="900" fill="hold"/>' + tgt + '<p:attrNameLst><p:attrName>' + q[0] + '</p:attrName></p:attrNameLst></p:cBhvr><p:tavLst><p:tav tm="0"><p:val><p:strVal val="' + q[1] + '"/></p:val></p:tav><p:tav tm="100000"><p:val><p:strVal val="' + q[2] + '"/></p:val></p:tav></p:tavLst></p:anim>').join("") : "")
                 + (m[3] === "float" ? '<p:animMotion origin="layout" path="M 0 0 L 0 -0.025 E" pathEditMode="relative"><p:cBhvr><p:cTn id="' + (++id) + '" dur="' + (1300 + (i % 4) * 200) + '" autoRev="1" repeatCount="indefinite" fill="hold"/>' + tgt + '<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion>' : "")
                 + '<p:animEffect transition="in" filter="' + (wipe ? "wipe(left)" : m[3] === "float" ? "fade" : effect) + '"><p:cBhvr><p:cTn id="' + (++id) + '" dur="500"/>' + tgt + '</p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par>';
             }).join("");
