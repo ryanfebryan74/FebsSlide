@@ -3850,5 +3850,28 @@ Keluarkan HANYA JSON valid:
     }, true);
   })();
   </script>
+<script>
+  // Ikon web (tab browser dan layar utama HP)
+  (function () {
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="192" height="192"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset="1" stop-color="#db2777"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#a)"/><path d="M36 7 15 37h13l-3 20 23-32H34z" fill="#fde047" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>';
+    var url = "data:image/svg+xml," + encodeURIComponent(svg);
+    function put(rel, href) {
+      var link = document.createElement("link");
+      link.rel = rel;
+      link.href = href;
+      document.head.appendChild(link);
+    }
+    document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]').forEach(function (l) { l.remove(); });
+    put("icon", url);
+    var img = new Image();
+    img.onload = function () {
+      var c = document.createElement("canvas");
+      c.width = c.height = 192;
+      c.getContext("2d").drawImage(img, 0, 0, 192, 192);
+      put("apple-touch-icon", c.toDataURL("image/png"));
+    };
+    img.src = url;
+  })();
+  </script>
 </body>
 </html>
